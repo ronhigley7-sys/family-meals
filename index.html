@@ -28,6 +28,7 @@ html[data-th=Wine]{--bg:#f8eeee;--card:#fffafa;--ink:#331318;--mut:#7a555b;--lin
 html[data-th=Bills]{--bg:#001a4d;--card:#04276b;--ink:#fff;--mut:#b9c8ea;--line:#2a4a94;--acc:#c60c30;--bad:#e0626f;--warn:#4a3a10}
 html[data-th=Marine]{--bg:#2a0a0a;--card:#3d1212;--ink:#fff6e0;--mut:#d9bc8a;--line:#6b2a20;--acc:#a8101f;--bad:#d96a5a;--warn:#4d3a0a}
 html[data-th=Woodshop]{--bg:#f3e9da;--card:#fffaf2;--ink:#33220f;--mut:#75603f;--line:#d9c4a0;--acc:#8a5526;--bad:#a32d2d;--warn:#ffe8ad}
+.cooking{font-size:1.25em;line-height:1.5}.cooking li{margin-bottom:12px}
 </style></head><body><main id="app">Loading…</main>
 <script>
 // Fill these two in to sync phones. Left blank, data stays on this one device.
@@ -124,14 +125,27 @@ if(!fam||fam.length<16)fam=[...crypto.getRandomValues(new Uint8Array(12))].map(b
 ls.set("fam",fam);try{history.replaceState(null,"","#"+fam)}catch{}
 let more=0,open=null,db={},me=+(ls.get("me")??-1),tab="me",draft=null,order=null,err="";
 const d0=new Date();d0.setDate(d0.getDate()-d0.getDay());
-const WEEK=[d0.getFullYear(),d0.getMonth()+1,d0.getDate()].join("-");
+// Sunday keys. Votes cast during WEEK build the plan for NEXT; the plan shown now comes from PREV's votes.
+const sunday=off=>{const d=new Date(d0);d.setDate(d.getDate()+off);return[d.getFullYear(),d.getMonth()+1,d.getDate()].join("-")};
+const WEEK=sunday(0),PREV=sunday(-7),NEXT=sunday(7);
 
 async function rpc(fn,body){const r=await fetch(SUPABASE_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok)throw Error(r.status);const t=await r.text();return t?JSON.parse(t):null}
 async function load(){if(!synced){db=JSON.parse(ls.get("meal:"+fam)||"{}");return}db=Object.fromEntries((await rpc("meal_get",{p_family:fam})).map(r=>[r.k,r.v]))}
 async function save(k,v){db[k]=v;if(!synced){ls.set("meal:"+fam,JSON.stringify(db));return true}try{await rpc("meal_set",{p_family:fam,p_key:k,p_value:v});err="";return true}catch{err="Not saved. Check your connection and try again.";return false}}
 
-const setup=()=>db.setup, prof=i=>db["p"+i], vote=i=>db["v:"+WEEK+":"+i];
-const allProf=()=>[0,1,2,3].every(prof), allVote=()=>[0,1,2,3].every(vote);
+// Recipe mode: holds a screen wake lock while a recipe is open.
+let cook=false,lock=null,asking=false;
+async function wake(){
+  if(!(cook&&open)){const l=lock;lock=null;if(l)try{await l.release()}catch{}return}
+  if(lock||asking||document.visibilityState!=="visible")return;
+  asking=true;
+  try{const l=await navigator.wakeLock.request("screen");lock=l;l.addEventListener("release",()=>{if(lock===l){lock=null;cookNote()}})}catch{}
+  asking=false;if(!(cook&&open))return wake();cookNote();
+}
+function cookNote(){const e=document.getElementById("ck");if(e)e.textContent=lock?"Screen will stay on.":"This phone would not hold the screen on. Set Auto-Lock to Never while you cook."}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")wake()});
+const setup=()=>db.setup, prof=i=>db["p"+i], vote=(i,w=WEEK)=>db["v:"+w+":"+i];
+const allProf=()=>[0,1,2,3].every(prof), allVote=()=>[0,1,2,3].every(i=>vote(i)), hasPlan=()=>[0,1,2,3].some(i=>vote(i,PREV));
 const favs=()=>[0,1,2,3].flatMap(i=>(prof(i)?.favs||[]).map((f,j)=>({id:`f${i}-${j}`,name:f.name,type:f.type,tags:[],fav:true,who:i,shell:f.shell,d:0,nw:0,hrs:0,gear:"Our way",steps:["Family recipe. Add notes when you rate it."],ing:f.ing.length?f.ing.map(x=>[x,7,""]):[["Ingredients for "+f.name,7,""]]})));
 const isShell=m=>m.shell||SHELL.test(m.name+" "+m.ing.map(x=>x[0]).join(" "));
 const rkey=n=>"r:"+n.toLowerCase()+":";
@@ -144,11 +158,11 @@ function score(m,who){let s=0;for(const i of who){const p=prof(i);if(!p)continue
   if(who.length===1&&m.d){const l=level(who[0]);s+=m.d<=l+1?1:-2;if(l>=2&&m.d>=2)s+=1}
   return s}
 const seed=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h};
-const suggest=(type,who,n)=>MEALS.filter(m=>m.type===type).sort((a,b)=>score(b,who)-score(a,who)||seed(WEEK+a.id)-seed(WEEK+b.id)).slice(0,n);
+const suggest=(type,who,n,w=WEEK)=>MEALS.filter(m=>m.type===type).sort((a,b)=>score(b,who)-score(a,who)||seed(w+a.id)-seed(w+b.id)).slice(0,n);
 const spin=(a,n)=>a.length?[...a.slice(n%a.length),...a.slice(0,n%a.length)]:a;
-function candidates(type){const f=favs().filter(m=>m.type===type),seen=new Set(f.map(m=>m.name.toLowerCase())),r=db["f:"+WEEK]||0;
-  const all=suggest(type,[0,1,2,3],99).filter(m=>!seen.has(m.name.toLowerCase()));
-  const picked=new Set([0,1,2,3].flatMap(i=>vote(i)?.[type]||[]).concat(order?.[type]||[]));
+function candidates(type,w=WEEK){const f=favs().filter(m=>m.type===type),seen=new Set(f.map(m=>m.name.toLowerCase())),r=db["f:"+w]||0;
+  const all=suggest(type,[0,1,2,3],99,w).filter(m=>!seen.has(m.name.toLowerCase()));
+  const picked=new Set([0,1,2,3].flatMap(i=>vote(i,w)?.[type]||[]).concat(w===WEEK?order?.[type]||[]:[]));
   const take=(a,k)=>spin(a,r*k).slice(0,k);
   const fresh=type!=="Dinner"?take(all,6):[...take(all.filter(m=>!m.nw),8),...take(all.filter(m=>m.nw),6)];
   return[...f,...fresh,...all.filter(m=>picked.has(m.id)&&!fresh.includes(m))]}
@@ -157,22 +171,25 @@ const onHand=n=>!!(db["o:"+norm(n)]||db["o:"+norm(n.replace(/^(Protein shakes) \
 const listed=p=>Object.keys(db).filter(k=>k.startsWith(p)&&db[k]).map(k=>[k.slice(p.length),db[k]]).sort((a,b)=>a[0].localeCompare(b[0]));
 const shakers=()=>[0,1,2,3].filter(i=>prof(i)?.shake);
 const typesFor=i=>TYPES.filter(t=>t!=="Breakfast"||!((i===me&&draft)?draft:prof(i))?.shake);
-function plan(type){
-  const c=candidates(type),by=Object.fromEntries(c.map(m=>[m.id,m])),pts={};
+function plan(type,wk=WEEK,vw=PREV,base){
+  const c=candidates(type,vw),by=Object.fromEntries(c.map(m=>[m.id,m])),pts={};
   const voters=[0,1,2,3].filter(i=>type!=="Breakfast"||!prof(i)?.shake);
   if(!voters.length)return DAYS.map(()=>null);
-  for(const i of voters)(vote(i)?.[type]||[]).forEach((id,r)=>{if(by[id])pts[id]=(pts[id]||0)+5-r});
+  for(const i of voters)(vote(i,vw)?.[type]||[]).forEach((id,r)=>{if(by[id])pts[id]=(pts[id]||0)+5-r});
   const ranked=[...c].sort((a,b)=>(pts[b.id]||0)-(pts[a.id]||0)||avg(b)-avg(a));
   const max=type==="Dinner"?7:type==="Snacks"?4:type==="Lunch"?2:5,out=[];
   const newCount=()=>out.filter(isNew).length;
   const add=(m,force)=>{if(m&&out.length<max&&!out.some(x=>x.name.toLowerCase()===m.name.toLowerCase())&&(force||!isNew(m)||(type==="Dinner"&&newCount()<2)))out.push(m)};
-  voters.map(i=>by[vote(i)?.[type]?.[0]]).filter(Boolean).sort((a,b)=>(pts[b.id]||0)-(pts[a.id]||0)).forEach(m=>add(m));
+  voters.map(i=>by[vote(i,vw)?.[type]?.[0]]).filter(Boolean).sort((a,b)=>(pts[b.id]||0)-(pts[a.id]||0)).forEach(m=>add(m));
   if(type==="Dinner")for(const m of ranked)if(isNew(m))add(m);
   for(const m of ranked)add(m);
   for(const m of ranked)add(m,true);
-  if(type==="Lunch")return DAYS.map((_,d)=>d===0?out[0]:d===6?out[1%out.length]:null);
-  const week=DAYS.map((_,d)=>out[d%out.length]);
-  if(type==="Dinner")week.forEach((m,d)=>{if(db["q:"+WEEK+":"+d]){const q=ranked.find(x=>!x.nw&&!x.hrs&&!week.includes(x));if(q)week[d]=q}});
+  let week=type==="Lunch"?DAYS.map((_,d)=>d===0?out[0]:d===6?out[1%out.length]:null):DAYS.map((_,d)=>out[d%out.length]);
+  // Once a week starts its meals are locked, so ratings and edits don't reshuffle it.
+  const locked=db["pl:"+wk]?.[type];
+  if(locked)week=locked.map((name,d)=>name?[...MEALS,...favs()].find(m=>m.name===name)||week[d]:null);
+  if(base||type==="Lunch")return week;
+  if(type==="Dinner")week.forEach((m,d)=>{if(db["q:"+wk+":"+d]){const q=ranked.find(x=>!x.nw&&!x.hrs&&!week.includes(x));if(q)week[d]=q}});
   return week;
 }
 function shopping(){
@@ -191,16 +208,16 @@ function info(m){const a=avg(m),low=ratings(m).filter(r=>r.stars<=3&&r.note);
 function viewRecipe(){
   const m=[...MEALS,...favs()].find(x=>x.name===open);if(!m){open=null;return ""}
   const mine=db[rkey(m.name)+me],n=setup().names;
-  return `<button data-a="back">← Back</button><h2>${esc(m.name)}</h2>${info(m)}<div class="mut">${esc(m.gear)}</div>${warning(m)}
+  return `<button data-a="back">← Back</button> <button data-a="cook" class="${cook?"chip like":""}">${cook?"✓ Recipe mode on":"Recipe mode: keep screen on"}</button>${cook?'<div id="ck" class="mut"></div>':""}<h2>${esc(m.name)}</h2>${info(m)}<div class="mut">${esc(m.gear)}</div>${warning(m)}
   <div class="card"><b>Ingredients (4 people)</b>${m.ing.map(([a,,q])=>`<div>${esc(q)} ${esc(a)}</div>`).join("")}<div class="mut">Plus salt, pepper and oil as needed.</div></div>
   <div class="card"><b>Steps</b><ol>${m.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol></div>
   <div class="card"><b>Rate it after you eat</b><select id="st">${[5,4,3,2,1].map(x=>`<option value="${x}" ${mine?.stars===x?"selected":""}>${"★".repeat(x)}</option>`).join("")}</select><input id="nt" maxlength="200" placeholder="Note: what to change?" value="${esc(mine?.note||"")}"><button class="go" data-a="rate" data-i="${esc(m.name)}">Save my rating</button>
   ${ratings(m).map(r=>`<div>${esc(n[r.who])}: ${"★".repeat(r.stars)} <span class="mut">${esc(r.note||"")}</span></div>`).join("")}</div>`;
 }
-const THEMES={"Basic":["Auto","Light","Dark"],"For the 16-year-old":["Blush","Lavender","Mint"],"For the 18-year-old":["Neon","Stadium","Carbon"],"For her, 46":["Sage","Coastal","Wine"],"For Ron":["Bills","Marine","Woodshop"]};
+const THEMES={"Basic":["Auto","Light","Dark"],"2":["Blush","Lavender","Mint"],"3":["Neon","Stadium","Carbon"],"1":["Sage","Coastal","Wine"],"0":["Bills","Marine","Woodshop"]};
 const theme=()=>(me>=0&&db["th:"+me])||"Auto";
-function resultsText(){const n=setup().names,p=Object.fromEntries(TYPES.map(t=>[t,plan(t)]));
-  return "Meal plan, week of "+WEEK+"\n"+DAYS.map((d,i)=>"\n"+d+"\n"+TYPES.filter(t=>p[t][i]).map(t=>{const c=db["s:"+WEEK+":"+i+":"+t];return "  "+t+": "+p[t][i].name+(c?" ("+n[c-1]+" cooking)":"")}).join("\n")).join("\n")}
+function resultsText(wk=WEEK,vw=PREV){const n=setup().names,p=Object.fromEntries(TYPES.map(t=>[t,plan(t,wk,vw)]));
+  return "Meal plan, week of "+wk+"\n"+DAYS.map((d,i)=>"\n"+d+"\n"+TYPES.filter(t=>p[t][i]).map(t=>{const c=db["s:"+wk+":"+i+":"+t];return "  "+t+": "+p[t][i].name+(c?" ("+n[c-1]+" cooking)":"")}).join("\n")).join("\n")}
 function allFavs(){const n=setup().names;return `<div class="card"><b>Everyone's favorite meals</b>${n.map((x,i)=>`<div><b>${esc(x)}</b>${(prof(i)?.favs||[]).map(f=>`<div>${esc(f.name)} <span class="mut">${esc(f.type)}${f.ing.length?" · "+esc(f.ing.join(", ")):""}${f.shell?" · shellfish":""}</span></div>`).join("")||'<div class="mut">None yet</div>'}</div>`).join("")}</div>`}
 function render(){
   document.documentElement.dataset.th=theme();
@@ -212,17 +229,19 @@ function render(){
   <nav>${tabs.map(([k,l])=>`<button data-a="tab" data-i="${k}" class="${tab===k?"on":""}">${l}</button>`).join("")}</nav>${err?`<div class="warn">${err}</div>`:""}`;
   const waiting=(done,what)=>`<div class="card"><b>Waiting on ${what}</b>${n.map((x,i)=>`<div class="row"><span>${esc(x)}</span><span>${done(i)?"✅ done":"⏳ not yet"}</span></div>`).join("")}</div>`;
   if(!synced)h+=`<div class="warn">Test mode: saves on this device only. Phones don't sync yet. <a href="#" data-a="reset">Clear and start over</a></div>`;
-  if(open){$.innerHTML=h+viewRecipe();return}
+  if(open){$.innerHTML=h+`<div class="${cook?"cooking":""}">`+viewRecipe()+"</div>";if(cook&&lock)cookNote();wake();return}
+  cook=false;wake();
   if(tab==="me")h+=viewMe()+allFavs();
   if(tab==="vote")h+=allProf()?viewVote():waiting(prof,"everyone's food answers");
   if(tab==="pantry")h+=viewPantry();
   if(tab==="plan"||tab==="list"){
     if(!allProf())h+=waiting(prof,"everyone's food answers");
-    else if(!allVote())h+=waiting(vote,"everyone's votes");
+    else if(!hasPlan())h+=`<div class="card"><b>No plan for this week yet</b><div>Vote on the Vote tab by Saturday night. Your plan and shopping list show up here Sunday, ${NEXT}.</div></div>`+(allVote()?"":waiting(vote,"votes for next week"));
     else h+=tab==="plan"?viewPlan():viewList();
     if(tab==="list")h+=viewExtras();
   }
-  if(synced&&allProf()&&allVote()){const x=resultsText();if(db["res:"+WEEK]!==x)save("res:"+WEEK,x)}
+  if(allProf()&&hasPlan()&&!db["pl:"+WEEK])save("pl:"+WEEK,Object.fromEntries(TYPES.map(t=>[t,plan(t,WEEK,PREV,true).map(m=>m?m.name:null)])));
+  if(synced&&allProf()){const put=(k,x)=>{if(db[k]!==x)save(k,x)};if(hasPlan())put("res:"+WEEK,resultsText());if(allVote())put("res:"+NEXT,resultsText(NEXT,WEEK))}
   if(synced&&tab==="me")h+=`<div class="card"><button class="go" data-a="link">Copy family link</button><div class="mut">Send this to the other three so you all share one plan.</div><input id="lk" readonly hidden></div>`;
   $.innerHTML=h;
 }
@@ -234,7 +253,7 @@ function renderSetup(){
 function viewMe(){
   if(!draft)draft=structuredClone(prof(me)||{foods:{},favs:[]});
   const al=setup().allergic===me;
-  return `<div class="card"><label>My theme</label>${Object.entries(THEMES).map(([g,l])=>`<div class="mut">${g}</div><div class="chips">${l.map(x=>`<button data-a="theme" data-i="${x}" class="chip ${theme()===x?"like":""}">${x}</button>`).join("")}</div>`).join("")}</div>
+  return `<div class="card"><label>My theme</label>${["Basic","2","3","1","0"].map(k=>[k,THEMES[k]]).map(([g,l])=>`<div class="mut">${g==="Basic"?g:esc(setup().names[g])}</div><div class="chips">${l.map(x=>`<button data-a="theme" data-i="${x}" class="chip ${theme()===x?"like":""}">${x}</button>`).join("")}</div>`).join("")}</div>
   <div class="card"><label>My cooking level</label><select id="lv" data-a="lv">${LEVELS.map((x,i)=>`<option value="${i}" ${(draft.level??1)===i?"selected":""}>${x}</option>`).join("")}</select><label>Nights a week I want to cook</label><select id="nn" data-a="nn">${[0,1,2,3,4,5,6,7].map(x=>`<option ${(draft.nights??2)===x?"selected":""}>${x}</option>`).join("")}</select></div>
   <div class="card"><label><input type="checkbox" data-a="shake" ${draft.shake?"checked":""}>I have a protein shake for breakfast every day</label></div>
   <h2>1. Likes and dislikes</h2><div class="mut">Tap once = like, twice = dislike, three times = no opinion.</div>
@@ -249,7 +268,7 @@ function viewMe(){
 function viewVote(){
   if(!order)order=structuredClone(vote(me)||{Breakfast:[],Lunch:[],Dinner:[],Snacks:[]});
   const al=setup().allergic===me;
-  return `<button class="go" data-a="refresh">↻ Show different meals</button><div class="mut">Changes the choices for the whole family. Meals already picked stay.</div><div class="mut">Tap your top 3 in each group, in order. Your #1 is guaranteed a spot, except lunch (weekends, 2 slots) and when more than 2 new dinners are picked.</div>${typesFor(me).map(t=>`<h2>${t}</h2>${candidates(t).map(m=>{const r=order[t].indexOf(m.id);return `<div class="card"><div class="row"><span>${link(m)}${info(m)}<br><span class="mut">${m.fav?esc(setup().names[m.who])+"'s favorite":"Scratch recipe"}${m.d>level(me)+1?" · stretch for you, cook with help":""}${al&&isShell(m)?" · you get chicken instead":""}</span></span><button data-a="rank" data-t="${t}" data-i="${m.id}" class="${r>=0?"chip like":""}">${r>=0?"#"+(r+1):"Pick"}</button></div></div>`}).join("")}`).join("")}
+  return `<div class="card"><b>Voting for the week of ${NEXT}</b><div class="mut">Voting closes Saturday night.</div></div><button class="go" data-a="refresh">↻ Show different meals</button><div class="mut">Changes the choices for the whole family. Meals already picked stay.</div><div class="mut">Tap your top 3 in each group, in order. Your #1 is guaranteed a spot, except lunch (weekends, 2 slots) and when more than 2 new dinners are picked.</div>${typesFor(me).map(t=>`<h2>${t}</h2>${candidates(t).map(m=>{const r=order[t].indexOf(m.id);return `<div class="card"><div class="row"><span>${link(m)}${info(m)}<br><span class="mut">${m.fav?esc(setup().names[m.who])+"'s favorite":"Scratch recipe"}${m.d>level(me)+1?" · stretch for you, cook with help":""}${al&&isShell(m)?" · you get chicken instead":""}</span></span><button data-a="rank" data-t="${t}" data-i="${m.id}" class="${r>=0?"chip like":""}">${r>=0?"#"+(r+1):"Pick"}</button></div></div>`}).join("")}`).join("")}
   <button class="go" data-a="savevote" ${typesFor(me).every(t=>order[t].length)?"":"disabled"}>Submit my votes</button>${vote(me)?'<div class="mut">✅ Your votes are in.</div>':'<div class="mut">Pick at least 1 in every group.</div>'}`;
 }
 function viewPlan(){
@@ -284,9 +303,10 @@ $.addEventListener("click",async e=>{
   if(b.tagName==="A")e.preventDefault();
   if(a==="setup"){const names=[0,1,2,3].map(x=>v("n"+x));if(names.some(x=>!x)||v("al")===""){document.getElementById("e").hidden=false;return}await save("setup",{names,allergic:+v("al")})}
   if(a==="reset"){db={};ls.set("meal:"+fam,"{}");me=-1;ls.set("me",-1);draft=order=null;tab="me"}
-  if(a==="demo"){db={setup:{names:["Sample 1","Sample 2","Sample 3","Sample 4"],allergic:1}};const likes=[["Pork","Potatoes"],["Chicken","Cheese"],["Beef","Tortillas"],["Pasta","Fruit"]];likes.forEach((l,x)=>db["p"+x]={foods:Object.fromEntries(l.map(f=>[f,1])),shake:x===3,level:[3,2,2,0][x],nights:[3,2,2,1][x],favs:x===2?[{name:"Shrimp tacos",type:"Dinner",ing:["Shrimp","Tortillas","Cabbage"],shell:true}]:[]});for(let x=0;x<4;x++)db["v:"+WEEK+":"+x]=Object.fromEntries(TYPES.map(t=>{if(t==="Breakfast"&&x===3)return[t,[]];const c=candidates(t);return[t,[0,1,2].map(r=>c[(x+r)%c.length].id)]}));me=0;tab="plan";await save("setup",db.setup)}
+  if(a==="demo"){db={setup:{names:["Sample 1","Sample 2","Sample 3","Sample 4"],allergic:1}};const likes=[["Pork","Potatoes"],["Chicken","Cheese"],["Beef","Tortillas"],["Pasta","Fruit"]];likes.forEach((l,x)=>db["p"+x]={foods:Object.fromEntries(l.map(f=>[f,1])),shake:x===3,level:[3,2,2,0][x],nights:[3,2,2,1][x],favs:x===2?[{name:"Shrimp tacos",type:"Dinner",ing:["Shrimp","Tortillas","Cabbage"],shell:true}]:[]});for(let x=0;x<4;x++)db["v:"+PREV+":"+x]=Object.fromEntries(TYPES.map(t=>{if(t==="Breakfast"&&x===3)return[t,[]];const c=candidates(t,PREV);return[t,[0,1,2].map(r=>c[(x+r)%c.length].id)]}));me=0;tab="plan";await save("setup",db.setup)}
   if(a==="open"){open=i;scrollTo(0,0)}
   if(a==="back")open=null;
+  if(a==="cook"){cook=!cook;render();return}
   if(a==="more")more++;
   if(a==="theme")await save("th:"+me,i);
   if(a==="link"){try{await navigator.clipboard.writeText(location.href);b.textContent="Link copied"}catch{const r=document.getElementById("lk");r.hidden=false;r.value=location.href;r.select()}return}
@@ -304,7 +324,7 @@ $.addEventListener("click",async e=>{
   if(a==="addfav"){const name=v("fn");if(!name)return;draft.favs.push({name,type:v("ft"),ing:v("fi").split(",").map(x=>x.trim()).filter(Boolean),shell:document.getElementById("fs").checked})}
   if(a==="saveme"){if(await save("p"+me,draft))tab="vote";scrollTo(0,0)}
   if(a==="rank"){const o=order[t],x=o.indexOf(i);x>=0?o.splice(x,1):o.length<3&&o.push(i)}
-  if(a==="savevote"){if(await save("v:"+WEEK+":"+me,order)){tab="plan";scrollTo(0,0)}}
+  if(a==="savevote"){if(await save("v:"+WEEK+":"+me,order))scrollTo(0,0)}
   if(a==="chk")await save("c:"+WEEK+":"+i,b.checked);
   if(a==="home")await save("o:"+norm(i),i);
   if(a==="unhome"){await save("o:"+norm(i),false);const base=i.replace(/ \(.*/,"");if(base!==i)await save("o:"+norm(base),false)}
