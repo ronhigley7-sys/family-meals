@@ -1,0 +1,318 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Family Meal Planner</title>
+<meta name="claude:search" content="A meal planner for a family of four. Each person marks likes, cooking level and cook nights, votes, signs up to cook and rates meals, and the page builds a week of from-scratch recipes and a grocery list.">
+<style>
+:root{--bg:#faf7f2;--card:#fff;--ink:#222;--mut:#6b6b6b;--line:#ddd4c8;--acc:#1f6f50;--bad:#a32d2d;--warn:#fff3d6}
+@media(prefers-color-scheme:dark){:root{--bg:#161614;--card:#222220;--ink:#eee;--mut:#a5a5a0;--line:#3a3a36;--acc:#4bb58a;--bad:#e07070;--warn:#3d3215}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:560px;margin:auto;padding:14px 14px 60px}h1{font-size:22px;margin:4px 0}h2{font-size:18px;margin:18px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+button,input,select{font:inherit;color:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:9px 12px}
+input,select{width:100%;margin:4px 0}input[type=checkbox],input[type=radio]{width:auto;margin-right:8px}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff;width:100%;margin-top:10px}button:disabled{opacity:.45}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip.like{background:var(--acc);color:#fff}.chip.dis{background:var(--bad);color:#fff;text-decoration:line-through}
+.mut{color:var(--mut);font-size:14px}.warn{background:var(--warn);border-radius:10px;padding:8px 10px;font-size:14px;margin:8px 0}
+nav{display:flex;gap:6px;margin:8px 0}nav button{flex:1;padding:8px 2px;font-size:13px}nav button.on{background:var(--acc);color:#fff}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0}.done{text-decoration:line-through;color:var(--mut)}
+a{color:var(--acc)}
+html[data-th=Light]{--bg:#faf7f2;--card:#fff;--ink:#222;--mut:#6b6b6b;--line:#ddd4c8;--acc:#1f6f50;--bad:#a32d2d;--warn:#fff3d6}
+html[data-th=Dark]{--bg:#161614;--card:#222220;--ink:#eee;--mut:#a5a5a0;--line:#3a3a36;--acc:#2f8a66;--bad:#b84a4a;--warn:#3d3215}
+html[data-th=Blush]{--bg:#fdeef3;--card:#fff;--ink:#331a24;--mut:#7d5866;--line:#f3c6d6;--acc:#b8386a;--bad:#9d1f2f;--warn:#ffefc9}
+html[data-th=Lavender]{--bg:#f1ecfa;--card:#fff;--ink:#231a33;--mut:#665a7c;--line:#d5c8ee;--acc:#6f4bb8;--bad:#a32d4d;--warn:#fff0cc}
+html[data-th=Mint]{--bg:#e8f7f1;--card:#fff;--ink:#123026;--mut:#4e7064;--line:#bfe3d5;--acc:#13795b;--bad:#a32d2d;--warn:#fff0cc}
+html[data-th=Neon]{--bg:#0f1117;--card:#1a1e29;--ink:#e8f6ff;--mut:#9fb0c4;--line:#2e3649;--acc:#0a7ea4;--bad:#c0455a;--warn:#3a3210}
+html[data-th=Stadium]{--bg:#101b2d;--card:#1a2a44;--ink:#eef3fb;--mut:#a9bbd6;--line:#31456b;--acc:#2f6fd0;--bad:#c04a44;--warn:#43360f}
+html[data-th=Carbon]{--bg:#141414;--card:#222;--ink:#f0f0f0;--mut:#a8a8a8;--line:#3a3a3a;--acc:#c2571a;--bad:#b8434f;--warn:#3b2f10}
+html[data-th=Sage]{--bg:#eef2e9;--card:#fbfcf8;--ink:#252d20;--mut:#626d58;--line:#ccd6bf;--acc:#55713f;--bad:#a32d2d;--warn:#fdf0c8}
+html[data-th=Coastal]{--bg:#eef6f7;--card:#fff;--ink:#17303a;--mut:#567079;--line:#c5dde2;--acc:#1c7280;--bad:#a5402d;--warn:#fdeecb}
+html[data-th=Wine]{--bg:#f8eeee;--card:#fffafa;--ink:#331318;--mut:#7a555b;--line:#e5c5c8;--acc:#7d2338;--bad:#a8481c;--warn:#fdeec2}
+html[data-th=Bills]{--bg:#001a4d;--card:#04276b;--ink:#fff;--mut:#b9c8ea;--line:#2a4a94;--acc:#c60c30;--bad:#e0626f;--warn:#4a3a10}
+html[data-th=Marine]{--bg:#2a0a0a;--card:#3d1212;--ink:#fff6e0;--mut:#d9bc8a;--line:#6b2a20;--acc:#a8101f;--bad:#d96a5a;--warn:#4d3a0a}
+html[data-th=Woodshop]{--bg:#f3e9da;--card:#fffaf2;--ink:#33220f;--mut:#75603f;--line:#d9c4a0;--acc:#8a5526;--bad:#a32d2d;--warn:#ffe8ad}
+</style></head><body><main id="app">Loading…</main>
+<script>
+// Fill these two in to sync phones. Left blank, data stays on this one device.
+const SUPABASE_URL="https://kcgsxljijqxhkjreyjlw.supabase.co", SUPABASE_KEY="sb_publishable_Yd7Azqmt-9wJYYAHVQ8sug_luS8HXxz";
+
+const SEC=["Produce","Meat & seafood","Dairy & eggs","Bakery","Frozen","Pantry","Snacks","Other"];
+const SHELL=/shrimp|prawn|crab|lobster|craw ?fish|scallop|clam|mussel|oyster|surimi|seafood/i;
+const RAW=String.raw`Buttermilk pancakes and bacon|Breakfast|1|0|0|Pork|Stovetop, oven|2 cups=Flour:5;2 tbsp=Sugar:5;2 tsp=Baking powder:5;1 tsp=Baking soda:5;2 cups=Buttermilk:2;2=Eggs:2;3 tbsp=Butter:2;1 lb=Bacon:1;=Maple syrup:5|Lay bacon on a lined sheet. Bake at 400F for 18-22 min.~Whisk flour, sugar, baking powder, soda and 1/2 tsp salt.~Whisk buttermilk, eggs and melted butter. Fold into dry; leave lumps. Rest 5 min.~Cook 1/4 cup each on a buttered pan over medium, about 2 min a side.
+Cast iron breakfast skillet|Breakfast|1|0|0|Eggs,Potatoes,Pork,Peppers|Cast iron, stovetop, oven|2 lb=Potatoes:0;1 lb=Breakfast sausage:1;1=Bell peppers:0;1=Onions:0;6=Eggs:2;1 cup=Shredded cheddar:2|Dice potatoes small. Microwave 4 min.~Brown sausage in cast iron to 160F; set aside.~Crisp potatoes, onion and pepper in the drippings, 10 min.~Return sausage, make wells, crack in eggs, top with cheese.~Bake at 400F until eggs are set, 10-12 min.
+Stovetop French toast|Breakfast|1|0|0|Eggs,Bread,Fruit|Stovetop|8 slices=Thick bread:3;4=Eggs:2;1 cup=Milk:2;1 tsp=Vanilla:5;1 tsp=Cinnamon:5;2 tbsp=Butter:2;1 lb=Strawberries:0|Whisk eggs, milk, vanilla, cinnamon and a pinch of salt.~Soak each slice 20 seconds a side.~Cook in butter over medium, 3 min a side, to 160F.~Top with sliced strawberries.
+Yogurt parfaits with homemade granola|Breakfast|1|0|0|Yogurt,Fruit|Oven|3 cups=Rolled oats:5;1/3 cup=Honey:5;1/4 cup=Vegetable oil:5;1 tsp=Cinnamon:5;32 oz=Greek yogurt:2;2 cups=Berries:0|Toss oats, honey, oil, cinnamon and 1/2 tsp salt.~Spread on a sheet. Bake at 325F for 25 min, stirring once.~Cool completely, then layer with yogurt and berries.
+Veggie frittata|Breakfast|2|0|0|Eggs,Cheese,Peppers,Mushrooms,Onions|Cast iron, stovetop, oven|10=Eggs:2;1/4 cup=Milk:2;8 oz=Mushrooms:0;1=Bell peppers:0;1=Onions:0;4 oz=Goat cheese:2;2 tbsp=Butter:2|Saute mushrooms, onion and pepper in butter until dry and browned.~Whisk eggs, milk, 1 tsp salt. Pour over vegetables.~Cook on low until edges set, 4 min. Dot with cheese.~Bake at 375F to 160F in the center, 10-12 min.
+Biscuits and sausage gravy|Breakfast|2|0|0|Pork,Bread|Oven, stovetop|2.5 cups=Flour:5;1 tbsp=Baking powder:5;1/2 cup=Butter:2;1 cup=Buttermilk:2;1 lb=Breakfast sausage:1;3 cups=Milk:2|Mix 2 cups flour, baking powder, 1 tsp salt. Cut in cold butter to pea size.~Add buttermilk, fold 4 times, cut 8 biscuits. Bake at 450F for 14 min.~Brown sausage to 160F. Stir in 1/3 cup flour for 2 min.~Whisk in milk; simmer until thick. Season with plenty of pepper.
+Homemade cinnamon rolls|Breakfast|3|1|3|Bread|Stand mixer, oven|4.5 cups=Flour:5;1 packet=Instant yeast:5;1 cup=Milk:2;1/3 cup=Sugar:5;1/2 cup=Brown sugar:5;2 tbsp=Cinnamon:5;3/4 cup=Butter:2;2=Eggs:2;4 oz=Cream cheese:2;1 cup=Powdered sugar:5|Warm milk to 105F. Mix with yeast, sugar, eggs, 1/3 cup butter, flour and 1 tsp salt.~Knead with dough hook 7 min. Rise until doubled, about 1 hr.~Roll to 12x18 in. Spread 1/4 cup butter, brown sugar and cinnamon.~Roll, cut 12, rise 45 min.~Bake at 350F for 25 min. Ice with cream cheese, remaining butter and powdered sugar.
+Smash burger sliders|Lunch|2|0|0|Beef,Bread,Cheese|Stovetop or grill, cast iron|2 lb=Ground beef:1;12=Slider buns:3;6 slices=American cheese:2;2=Onions:0;=Pickles:5|Heat cast iron until smoking.~Smash 2.5 oz balls thin; salt and pepper.~Cook 2 min, flip, add cheese, cook to 160F.~Toast buns in the fat. Add onions and pickles.
+Grilled chicken Caesar wraps|Lunch|2|0|0|Chicken,Salad,Tortillas,Cheese|Grill|2 lb=Chicken thighs:1;4=Large tortillas:3;2=Romaine hearts:0;1/2 cup=Greek yogurt:2;1/2 cup=Parmesan:2;1=Lemons:0;1 tsp=Dijon mustard:5;1 clove=Garlic:0;3 tbsp=Olive oil:5|Salt, pepper and oil the chicken.~Grill over medium-high to 165F, about 6 min a side. Rest and slice.~Whisk yogurt, lemon juice, parmesan, mustard, grated garlic and 1 tbsp oil.~Toss romaine, add chicken, wrap and sear seam down.
+Margherita flatbreads|Lunch|2|0|2|Bread,Cheese,Tomatoes|Grill or oven, stand mixer|3 cups=Flour:5;1 tsp=Instant yeast:5;2 tbsp=Olive oil:5;28 oz=Whole peeled tomatoes:5;1 lb=Fresh mozzarella:2;1 bunch=Basil:0|Mix flour, yeast, 1.5 tsp salt, 1 tbsp oil and 1 cup warm water. Knead 6 min. Rise 1.5 hr.~Crush tomatoes with salt and oil.~Stretch 4 rounds. Grill one side 2 min over medium-high, flip.~Top and cover until cheese melts. Finish with basil.
+Fresh tomato soup and grilled cheese|Lunch|1|0|0|Soup,Tomatoes,Cheese,Bread|Stovetop, Dutch oven|56 oz=Whole peeled tomatoes:5;1=Onions:0;3 cloves=Garlic:0;4 tbsp=Butter:2;1/2 cup=Heavy cream:2;8 slices=Sourdough bread:3;8 slices=Cheddar slices:2;1 bunch=Basil:0|Soften onion and garlic in 2 tbsp butter.~Add tomatoes; simmer 25 min. Blend with basil, stir in cream. Vent the lid when blending hot soup.~Butter bread, fill with cheese, cook on medium-low 3-4 min a side.
+Carne asada quesadillas|Lunch|2|0|0|Beef,Tortillas,Cheese|Grill, stovetop|1.5 lb=Flank steak:1;3=Limes:0;3 cloves=Garlic:0;1 tsp=Cumin:5;8=Flour tortillas:3;3 cups=Shredded Monterey Jack:2;1 bunch=Cilantro:0|Marinate steak with lime, garlic, cumin, oil and salt, 30 min.~Grill hot to at least 145F; rest 5 min. Slice across the grain and chop.~Fill tortillas and crisp in a skillet.
+Chicken fried rice|Lunch|2|0|0|Chicken,Rice,Eggs,Onions|Stovetop|4 cups=Cooked rice:5;1.5 lb=Chicken thighs:1;3=Eggs:2;2 cups=Peas and carrots:4;1 bunch=Green onions:0;3 tbsp=Soy sauce:5;1 tbsp=Sesame oil:5|Use cold day-old rice.~Stir-fry diced chicken on high to 165F; remove.~Scramble eggs; remove. Fry rice until it pops.~Add vegetables, chicken, eggs, soy and sesame oil.
+Sunday red sauce with meatballs|Dinner|2|0|3|Pasta,Beef,Pork,Tomatoes|Dutch oven, oven|1.5 lb=Ground beef:1;1/2 lb=Ground pork:1;1 cup=Fresh breadcrumbs:3;2=Eggs:2;1 cup=Parmesan:2;56 oz=Whole peeled tomatoes:5;6 oz=Tomato paste:5;1=Onions:0;6 cloves=Garlic:0;1 lb=Spaghetti:5|Mix meats, crumbs, eggs, half the parmesan, salt. Roll 2 in balls.~Brown at 450F for 12 min.~In Dutch oven cook onion, garlic, paste. Add crushed tomatoes.~Add meatballs. Simmer low 2 hr, to 160F or higher.~Toss with spaghetti and pasta water.
+Grilled chicken street tacos|Dinner|1|0|0|Chicken,Tortillas,Tomatoes,Onions,Spicy|Grill|2.5 lb=Chicken thighs:1;16=Corn tortillas:3;4=Limes:0;2 tbsp=Chili powder:5;2 tsp=Cumin:5;4=Tomatoes:0;1=Onions:0;1=Jalapenos:0;1 bunch=Cilantro:0|Rub chicken with chili, cumin, salt, oil and lime. Rest 30 min.~Chop tomatoes, onion, jalapeno, cilantro; add lime and salt.~Grill over medium-high to 165F. Chop.~Char tortillas and build.
+Reverse-seared steak and smashed potatoes|Dinner|2|0|0|Beef,Potatoes,Broccoli|Grill or smoker, oven|4=Ribeye steaks:1;2.5 lb=Baby potatoes:0;2=Broccoli crowns:0;4 tbsp=Butter:2;4 cloves=Garlic:0|Salt steaks 1 hr ahead.~Boil potatoes, smash, oil, roast at 450F for 30 min.~Cook steaks on the cool side to 115F.~Sear hot 1 min a side to at least 145F; rest 3 min with garlic butter.~Roast broccoli for the last 15 min.
+Buttermilk fried chicken and slaw|Dinner|2|0|2|Chicken,Potatoes,Salad|Cast iron, stovetop|4 lb=Chicken pieces:1;4 cups=Buttermilk:2;3 cups=Flour:5;2 tbsp=Paprika:5;48 oz=Frying oil:5;1=Cabbage:0;1/2 cup=Greek yogurt:2;2 tbsp=Cider vinegar:5|Brine chicken in buttermilk and 1 tbsp salt, at least 1 hr in the fridge.~Season flour with paprika, salt, pepper. Dredge twice.~Fry at 325F in cast iron, never more than half full of oil, to 165F. Keep a lid nearby; no water.~Toss shredded cabbage with yogurt, vinegar, salt.
+Smoked pulled pork with from-scratch sauce|Dinner|2|0|10|Pork,Bread|Smoker|8 lb=Pork shoulder:1;1/2 cup=Brown sugar:5;3 tbsp=Paprika:5;1 cup=Cider vinegar:5;6 oz=Tomato paste:5;8=Brioche buns:3;1=Cabbage:0|Rub pork with half the sugar, paprika, salt, pepper.~Smoke at 250F. Wrap at 165F.~Cook to 200-205F, about 10 hr. Rest 1 hr.~Simmer vinegar, paste, remaining sugar and 1/2 cup water 15 min.~Pull, sauce, pile on buns with slaw.
+Pressure cooker carnitas|Dinner|2|0|2|Pork,Tortillas,Onions|Pressure cooker, stovetop|4 lb=Pork shoulder:1;3=Oranges:0;3=Limes:0;2=Onions:0;6 cloves=Garlic:0;1 tbsp=Cumin:5;16=Corn tortillas:3;1 bunch=Cilantro:0|Cube pork; salt and cumin.~Pressure cook with orange and lime juice, one onion and garlic, high 45 min, natural release.~Shred; crisp in a hot skillet with some juices.~Serve with onion, cilantro, lime.
+Beef and broccoli|Dinner|2|0|0|Beef,Broccoli,Rice|Stovetop|2 lb=Flank steak:1;3=Broccoli crowns:0;1/2 cup=Soy sauce:5;3 tbsp=Brown sugar:5;2 tbsp=Cornstarch:5;1 piece=Fresh ginger:0;4 cloves=Garlic:0;2 cups=Rice:5|Cook rice.~Slice steak thin across grain; toss with 1 tbsp cornstarch.~Whisk soy, sugar, remaining cornstarch, 1/2 cup water.~Sear beef in batches to 145F. Steam-fry broccoli.~Add ginger, garlic, beef and sauce; boil until glossy.
+Grilled pork chops, apple relish and green beans|Dinner|1|0|0|Pork,Fruit|Grill|4=Bone-in pork chops:1;3=Apples:0;1=Onions:0;2 tbsp=Cider vinegar:5;1 tbsp=Brown sugar:5;1.5 lb=Green beans:0|Salt chops 30 min ahead.~Simmer diced apples, onion, vinegar, sugar 12 min.~Grill chops to 145F; rest 3 min.~Blister green beans in a hot pan.
+Hand-cut pasta with brown butter and mushrooms|Dinner|3|1|0|Pasta,Mushrooms,Cheese,Eggs|Stand mixer, stovetop|3 cups=Flour:5;4=Eggs:2;1.5 lb=Mushrooms:0;1/2 cup=Butter:2;1 cup=Parmesan:2;1 bunch=Sage:0|Mix flour, eggs, a pinch of salt and water as needed. Knead 8 min. Rest 30 min.~Roll very thin with a pin; flour, fold, cut ribbons.~Sear mushrooms hard. Brown butter with sage.~Boil pasta 2-3 min in salted water.~Toss with butter, parmesan, pasta water.
+Chicken ramen with pressure cooker broth|Dinner|3|1|3|Chicken,Soup,Eggs,Mushrooms|Pressure cooker, stovetop|3 lb=Chicken wings:1;1.5 lb=Chicken thighs:1;2=Onions:0;1 piece=Fresh ginger:0;6 cloves=Garlic:0;1/3 cup=Soy sauce:5;4=Eggs:2;8 oz=Mushrooms:0;1 lb=Ramen noodles:5;1 bunch=Green onions:0|Char onions and ginger. Pressure cook with wings, garlic and water below the max line, high 90 min, natural release.~Strain; season with soy and salt.~Boil eggs 7 min, ice, peel.~Sear thighs to 165F; slice. Saute mushrooms.~Boil noodles; build bowls.
+Home-brined hot smoked salmon|Dinner|2|1|4|Fish,Rice,Salad|Smoker|3 lb=Salmon fillet:1;1/3 cup=Brown sugar:5;2=Cucumbers:0;2 tbsp=Rice vinegar:5;2 cups=Rice:5;1=Lemons:0|Dry brine salmon with sugar and 1/4 cup salt, 3 hr in the fridge.~Rinse, pat dry, air-dry 30 min in the fridge.~Smoke at 225F to 145F.~Serve with rice, lemon and vinegar cucumbers.
+Birria tacos with consomme|Dinner|3|1|3|Beef,Tortillas,Soup,Spicy|Pressure cooker, cast iron|4 lb=Chuck roast:1;6=Dried guajillo chiles:5;3=Dried ancho chiles:5;28 oz=Whole peeled tomatoes:5;2=Onions:0;8 cloves=Garlic:0;1 tbsp=Cumin:5;1 tbsp=Cider vinegar:5;16=Corn tortillas:3;3 cups=Shredded Monterey Jack:2|Toast seeded chiles; soak 15 min.~Blend with tomatoes, garlic, cumin, vinegar, salt, one onion.~Pressure cook beef in sauce, high 60 min, natural release.~Shred. Skim fat from broth.~Dip tortillas in fat, fill with beef and cheese, crisp. Dip in broth.
+Grilled Neapolitan-style pizza|Dinner|3|1|3|Bread,Cheese,Tomatoes,Pork|Grill, stand mixer, cast iron|4.5 cups=Flour:5;1 tsp=Instant yeast:5;28 oz=Whole peeled tomatoes:5;1.5 lb=Fresh mozzarella:2;1 lb=Italian sausage:1;1 bunch=Basil:0|Mix flour, yeast, 2 tsp salt, 1.5 cups water. Knead 8 min. Rise 2 hr.~Crush tomatoes with salt.~Cook sausage to 160F.~Preheat cast iron on the grill, lid closed, until very hot.~Stretch, top, bake with lid closed 6-8 min.
+Potato gnocchi with sage sauce|Dinner|3|1|0|Potatoes,Pasta,Cheese|Oven, stovetop|3 lb=Russet potatoes:0;2 cups=Flour:5;1=Eggs:2;1/2 cup=Butter:2;1 bunch=Sage:0;1 cup=Parmesan:2;1 lb=Italian sausage:1|Bake potatoes at 400F until tender, 1 hr. Rice while hot.~Add egg, salt and just enough flour. Roll ropes and cut.~Boil until they float.~Brown sausage to 160F, add butter and sage, crisp gnocchi, add parmesan.
+Korean BBQ short ribs|Dinner|2|1|4|Beef,Rice,Spicy|Grill|4 lb=Flanken short ribs:1;1/2 cup=Soy sauce:5;1/4 cup=Brown sugar:5;1=Pears:0;6 cloves=Garlic:0;1 piece=Fresh ginger:0;1 tbsp=Sesame oil:5;2 cups=Rice:5;2=Cucumbers:0|Blend soy, sugar, pear, garlic, ginger, sesame oil.~Marinate ribs 4 hr in the fridge.~Grill hot 3 min a side, to at least 145F.~Serve with rice and cucumbers.
+Stovetop popcorn|Snacks|1|0|0|Corn|Stovetop|1/2 cup=Popcorn kernels:6;3 tbsp=Vegetable oil:5;2 tbsp=Butter:2|Heat oil and 3 kernels, covered.~When they pop, add the rest. Shake until popping slows.~Toss with butter and salt.
+Hummus and veggies|Snacks|1|0|0|Beans|Stovetop|2 cans=Chickpeas:5;1/3 cup=Tahini:5;2=Lemons:0;1 clove=Garlic:0;1 lb=Carrots:0;2=Cucumbers:0|Simmer drained chickpeas 10 min.~Blend with tahini, lemon, garlic, salt and ice water until smooth.~Serve with cut vegetables.
+Pico and baked chips|Snacks|1|0|0|Tomatoes,Corn,Spicy|Oven|12=Corn tortillas:3;5=Tomatoes:0;1=Onions:0;1=Jalapenos:0;2=Limes:0;1 bunch=Cilantro:0|Cut tortillas in wedges, oil, salt.~Bake at 375F for 12-15 min.~Chop the rest and mix with lime and salt.
+Fruit and yogurt dip|Snacks|1|0|0|Fruit,Yogurt|None|2 cups=Greek yogurt:2;2 tbsp=Honey:5;3=Apples:0;1 lb=Grapes:0|Stir honey into yogurt.~Slice fruit and serve.
+Air fryer mozzarella sticks|Snacks|2|0|1|Cheese|Air fryer|12=Cheese sticks:2;1/2 cup=Flour:5;2=Eggs:2;2 cups=Fresh breadcrumbs:3|Coat cheese in flour, egg, crumbs; repeat egg and crumbs.~Freeze 45 min.~Air fry at 390F for 5-6 min.
+Lemon Dutch baby|Breakfast|2|1|0|Eggs,Fruit|Cast iron, oven|4=Eggs:2;1 cup=Flour:5;1 cup=Milk:2;4 tbsp=Butter:2;2=Lemons:0;=Powdered sugar:5|Heat oven and cast iron to 425F.~Blend eggs, flour, milk and a pinch of salt.~Melt butter in the pan, pour in batter.~Bake 20 min. Top with lemon and powdered sugar.
+Chilaquiles verdes with eggs|Breakfast|2|1|0|Tortillas,Eggs,Spicy,Cheese|Stovetop|12=Corn tortillas:3;1.5 lb=Tomatillos:0;2=Jalapenos:0;1=Onions:0;1 bunch=Cilantro:0;8=Eggs:2;4 oz=Queso fresco:2|Cut and fry tortillas crisp.~Simmer tomatillos, jalapenos, onion 10 min. Blend with cilantro and salt.~Toss chips in warm salsa.~Fry eggs to set yolks. Top with cheese.
+Shakshuka|Breakfast|1|1|0|Eggs,Tomatoes,Peppers,Spicy|Cast iron, stovetop|28 oz=Whole peeled tomatoes:5;2=Bell peppers:0;1=Onions:0;3 cloves=Garlic:0;1 tbsp=Paprika:5;1 tsp=Cumin:5;8=Eggs:2;1 loaf=Sourdough bread:3|Soften peppers and onion.~Add garlic, spices, crushed tomatoes. Simmer 15 min.~Make wells, crack in eggs, cover until set.~Serve with toasted bread.
+Ham and cheddar scones|Breakfast|2|0|0|Bread,Cheese,Pork|Oven|2.5 cups=Flour:5;1 tbsp=Baking powder:5;1/2 cup=Butter:2;1 cup=Shredded cheddar:2;1 cup=Diced ham:1;3/4 cup=Buttermilk:2|Cut cold butter into flour, baking powder and 1 tsp salt.~Add cheese, ham, buttermilk. Pat into a disk.~Cut 8 wedges.~Bake at 400F for 20 min.
+Breakfast tacos with homemade chorizo|Breakfast|2|1|0|Pork,Eggs,Tortillas,Spicy|Stovetop|1 lb=Ground pork:1;2 tbsp=Chili powder:5;1 tbsp=Paprika:5;1 tbsp=Cider vinegar:5;3 cloves=Garlic:0;8=Eggs:2;8=Flour tortillas:3|Mix pork, spices, vinegar, garlic, 1 tsp salt.~Cook to 160F, breaking up.~Scramble eggs softly.~Fill warm tortillas.
+Stuffed French toast with berry compote|Breakfast|2|1|0|Eggs,Bread,Fruit,Cheese|Stovetop|8 slices=Thick bread:3;8 oz=Cream cheese:2;4=Eggs:2;1 cup=Milk:2;3 cups=Berries:0;1/4 cup=Sugar:5|Simmer berries and sugar 10 min.~Sandwich cream cheese between bread.~Dip in egg and milk.~Cook on medium-low to 160F. Spoon compote over.
+Banh mi with lemongrass pork|Lunch|2|1|0|Pork,Bread,Salad,Spicy|Grill|2 lb=Pork shoulder steaks:1;2 stalks=Lemongrass:0;3 tbsp=Fish sauce:5;3 tbsp=Brown sugar:5;2=Carrots:0;1=Cucumbers:0;1/2 cup=Rice vinegar:5;1 bunch=Cilantro:0;4=Sub rolls:3|Mince lemongrass; marinate thin pork with fish sauce and sugar.~Quick-pickle carrot in vinegar, sugar, salt.~Grill pork to 145F.~Fill rolls.
+Cuban sandwiches|Lunch|2|1|0|Pork,Cheese,Bread|Cast iron|4=Sub rolls:3;3/4 lb=Deli ham:1;1 lb=Leftover roast pork:1;8 slices=Swiss cheese:2;=Pickles:5;2 tbsp=Dijon mustard:5;3 tbsp=Butter:2|Use pork already cooked to 145F.~Layer mustard, pickles, ham, pork, cheese.~Press in buttered cast iron under a heavy pan.~Cook 4 min a side until melted.
+Greek chicken pitas with tzatziki|Lunch|1|0|0|Chicken,Bread,Yogurt,Salad|Grill|2 lb=Chicken thighs:1;2=Lemons:0;1 tbsp=Dried oregano:5;1.5 cups=Greek yogurt:2;2=Cucumbers:0;3 cloves=Garlic:0;4=Pita bread:3;2=Tomatoes:0|Marinate chicken with lemon, oregano, oil, salt.~Mix yogurt, grated squeezed cucumber, garlic.~Grill to 165F and slice.~Fill pitas.
+Chicken pozole verde|Lunch|2|1|1|Chicken,Soup,Corn,Spicy|Pressure cooker|2 lb=Chicken thighs:1;1 lb=Tomatillos:0;2=Jalapenos:0;1=Onions:0;4 cloves=Garlic:0;2 cans=Hominy:5;1 bunch=Cilantro:0;1=Cabbage:0|Pressure cook chicken, onion, garlic, water 15 min.~Blend tomatillos, jalapenos, cilantro.~Shred chicken to 165F or higher.~Simmer all with hominy 15 min. Top with cabbage.
+Pasta e fagioli|Lunch|1|0|1|Pasta,Beans,Soup,Pork|Dutch oven|4 slices=Bacon:1;1=Onions:0;3=Carrots:0;3 stalks=Celery:0;28 oz=Whole peeled tomatoes:5;2 cans=Cannellini beans:5;8 oz=Ditalini pasta:5;1/2 cup=Parmesan:2|Render bacon; soften vegetables.~Add tomatoes, beans, 6 cups water.~Simmer 30 min.~Cook pasta in the soup. Top with parmesan.
+Korean beef lettuce wraps|Lunch|1|1|0|Beef,Rice,Salad|Stovetop|1.5 lb=Ground beef:1;1/4 cup=Soy sauce:5;2 tbsp=Brown sugar:5;1 tbsp=Sesame oil:5;1 piece=Fresh ginger:0;2 heads=Butter lettuce:0;2 cups=Rice:5;2=Cucumbers:0|Cook rice.~Brown beef to 160F.~Add soy, sugar, ginger, sesame oil.~Spoon into lettuce with cucumber.
+Smoked turkey club|Lunch|2|0|3|Turkey,Bread,Pork,Tomatoes|Smoker, oven|3 lb=Turkey breast:1;1 lb=Bacon:1;12 slices=Thick bread:3;3=Tomatoes:0;1=Romaine hearts:0;1/2 cup=Greek yogurt:2|Salt turkey overnight in the fridge.~Smoke at 250F to 165F. Rest, slice.~Bake bacon at 400F.~Stack on toast with yogurt spread.
+Chicken parmesan|Dinner|2|0|1|Chicken,Cheese,Pasta,Tomatoes|Stovetop, oven|2 lb=Chicken breast:1;2 cups=Fresh breadcrumbs:3;2=Eggs:2;1/2 cup=Flour:5;28 oz=Whole peeled tomatoes:5;4 cloves=Garlic:0;12 oz=Fresh mozzarella:2;1 lb=Spaghetti:5|Simmer crushed tomatoes with garlic 25 min.~Pound chicken; flour, egg, crumbs.~Pan fry golden.~Top with sauce and cheese; bake at 425F to 165F.
+Lasagna with fresh pasta|Dinner|3|1|4|Pasta,Beef,Cheese,Tomatoes|Stand mixer, oven|3 cups=Flour:5;4=Eggs:2;1.5 lb=Ground beef:1;56 oz=Whole peeled tomatoes:5;1=Onions:0;4 cups=Milk:2;1/2 cup=Butter:2;1.5 cups=Parmesan:2|Knead flour and eggs; rest, roll thin, blanch sheets.~Brown beef to 160F with onion; add tomatoes, simmer 1 hr.~Make white sauce: butter, 1/2 cup of the flour, milk.~Layer and bake at 375F for 45 min.
+Mushroom risotto|Dinner|2|1|0|Rice,Mushrooms,Cheese|Stovetop or pressure cooker|2 cups=Arborio rice:5;1.5 lb=Mushrooms:0;1=Onions:0;8 cups=Chicken stock:5;1 cup=Parmesan:2;4 tbsp=Butter:2|Sear mushrooms; set aside.~Soften onion, toast rice.~Add hot stock a ladle at a time, stirring, 20 min.~Fold in mushrooms, butter, parmesan.
+Porchetta-style pork loin|Dinner|3|1|3|Pork,Potatoes|Smoker or oven|4 lb=Pork loin:1;1 lb=Bacon:1;2 tbsp=Fennel seed:5;6 cloves=Garlic:0;1 bunch=Rosemary:0;2 lb=Baby potatoes:0|Paste fennel, garlic, rosemary, salt, pepper.~Spread on butterflied loin, roll, wrap in bacon, tie.~Roast or smoke at 300F to 145F. Rest 15 min.~Roast potatoes in the drippings.
+Chicken cacciatore|Dinner|2|0|1|Chicken,Peppers,Mushrooms,Tomatoes|Dutch oven|3 lb=Chicken thighs:1;8 oz=Mushrooms:0;2=Bell peppers:0;1=Onions:0;28 oz=Whole peeled tomatoes:5;1 loaf=Sourdough bread:3|Brown chicken.~Cook vegetables in the fat.~Add tomatoes and chicken.~Braise covered 45 min, to at least 165F.
+Chicken enchiladas with red chile sauce|Dinner|2|0|2|Chicken,Tortillas,Cheese,Spicy|Stovetop, oven|2 lb=Chicken thighs:1;6=Dried guajillo chiles:5;3 cloves=Garlic:0;1 tsp=Cumin:5;14 oz=Whole peeled tomatoes:5;12=Corn tortillas:3;3 cups=Shredded Monterey Jack:2|Poach chicken to 165F; shred.~Toast, soak and blend chiles with tomatoes, garlic, cumin.~Dip tortillas, fill, roll.~Cover in sauce and cheese; bake at 400F 20 min.
+Tamales with pork|Dinner|3|1|5|Pork,Corn,Spicy|Stand mixer, pressure cooker|3 lb=Pork shoulder:1;6=Dried ancho chiles:5;4 cups=Masa harina:5;1.5 cups=Lard:2;4 cups=Chicken stock:5;1 pack=Corn husks:5|Pressure cook pork 60 min; shred with blended chiles.~Soak husks.~Whip lard, then masa and stock, until a bit floats in water.~Spread, fill, fold.~Steam 75-90 min until masa leaves the husk.
+Fish tacos with chipotle crema|Dinner|2|1|0|Fish,Tortillas,Salad,Spicy|Cast iron|2 lb=White fish fillets:1;1 cup=Flour:5;16=Corn tortillas:3;1=Cabbage:0;1 cup=Greek yogurt:2;1 can=Chipotles in adobo:5;3=Limes:0|Season and flour fish.~Fry in shallow oil to 145F.~Blend yogurt, chipotle, lime.~Toss cabbage with lime. Build.
+Carne asada with elote|Dinner|2|0|1|Beef,Corn,Tortillas,Cheese|Grill|3 lb=Flank steak:1;4=Limes:0;1/2 cup=Orange juice:5;6 cloves=Garlic:0;6=Corn ears:0;4 oz=Queso fresco:2;16=Flour tortillas:3;1/2 cup=Greek yogurt:2|Marinate steak 1 hr with citrus and garlic.~Grill hot to at least 145F; rest, slice across grain.~Grill corn; coat with yogurt, cheese, chili.~Serve with tortillas.
+Chiles rellenos|Dinner|3|1|1|Peppers,Cheese,Eggs,Tomatoes|Grill, stovetop|8=Poblano peppers:0;1 lb=Oaxaca cheese:2;5=Eggs:2;1/2 cup=Flour:5;28 oz=Whole peeled tomatoes:5;1=Onions:0|Char, steam and peel poblanos.~Simmer tomatoes and onion; blend.~Stuff with cheese.~Flour, dip in whipped egg batter, fry golden to set the egg.
+Miso butter salmon with bok choy|Dinner|1|1|0|Fish,Rice|Oven or grill|2 lb=Salmon fillet:1;3 tbsp=White miso:5;3 tbsp=Butter:2;1 tbsp=Honey:5;2 lb=Bok choy:0;2 cups=Rice:5|Cook rice.~Mix miso, butter, honey.~Spread on salmon; roast at 425F to 145F.~Sear bok choy.
+Pork dumplings from scratch|Dinner|3|1|2|Pork,Pasta,Salad|Stand mixer, stovetop|3 cups=Flour:5;1.5 lb=Ground pork:1;1=Napa cabbage:0;1 piece=Fresh ginger:0;1 bunch=Green onions:0;3 tbsp=Soy sauce:5;1 tbsp=Sesame oil:5|Knead flour with 1 cup hot water; rest 30 min.~Salt and squeeze cabbage; mix with pork and seasonings.~Roll rounds, fill, pleat.~Fry bottoms, add water, cover until filling is 160F.
+Chicken katsu curry|Dinner|2|1|1|Chicken,Rice,Potatoes|Stovetop|2 lb=Chicken thighs:1;2 cups=Fresh breadcrumbs:3;2=Eggs:2;3 tbsp=Butter:2;1/4 cup=Flour:5;2 tbsp=Curry powder:5;3 cups=Chicken stock:5;3=Carrots:0;2=Onions:0;2 lb=Potatoes:0;2 cups=Rice:5|Cook butter, flour, curry into a roux.~Add stock and vegetables; simmer 25 min.~Bread chicken and fry to 165F.~Slice over rice with sauce.
+Thai green curry from scratch paste|Dinner|3|1|1|Chicken,Rice,Spicy,Peppers|Stovetop|2 lb=Chicken thighs:1;6=Green chiles:0;2 stalks=Lemongrass:0;4 cloves=Garlic:0;1 piece=Fresh ginger:0;1 bunch=Cilantro:0;2 cans=Coconut milk:5;2 tbsp=Fish sauce:5;2=Bell peppers:0;2 cups=Rice:5|Blend chiles, lemongrass, garlic, ginger, cilantro stems.~Fry paste in thick coconut milk.~Add chicken and the rest; simmer to 165F.~Add peppers and fish sauce. Serve on rice.
+Char siu pork|Dinner|2|1|3|Pork,Rice|Smoker or oven|3 lb=Pork shoulder:1;1/4 cup=Hoisin sauce:5;1/4 cup=Honey:5;1/4 cup=Soy sauce:5;1 tbsp=Five spice:5;2 cups=Rice:5;2 lb=Broccoli crowns:0|Cut pork in strips; marinate 2 hr or overnight.~Smoke or roast at 300F, basting.~Cook to 180F for tender, glazed edges.~Slice over rice with broccoli.
+Smoked brisket|Dinner|3|0|12|Beef,Potatoes|Smoker|10 lb=Beef brisket:1;1/4 cup=Coarse salt:5;1/4 cup=Black pepper:5;3 lb=Potatoes:0;1/2 cup=Butter:2;1 cup=Milk:2|Trim, salt and pepper.~Smoke at 250F. Wrap at 170F.~Cook to about 203F, until a probe slides in.~Rest 1 hr or more. Mash potatoes.
+Beer can chicken and grilled vegetables|Dinner|1|0|2|Chicken,Peppers,Onions|Grill|2=Whole chickens:1;3 tbsp=BBQ rub:5;2=Zucchini:0;2=Bell peppers:0;1=Onions:0|Rub chickens.~Stand on half-full cans, indirect heat at 375F, lid closed.~Cook to 165F in the thigh.~Grill vegetables. Lift cans carefully.
+Smoked mac and cheese from scratch|Dinner|2|0|2|Pasta,Cheese|Smoker, stovetop|1 lb=Elbow pasta:5;4 tbsp=Butter:2;1/4 cup=Flour:5;4 cups=Milk:2;3 cups=Shredded cheddar:2;2 cups=Shredded Monterey Jack:2;1 cup=Fresh breadcrumbs:3|Boil pasta 1 min short.~Make a roux, add milk, melt in cheese off heat.~Combine in cast iron, top with crumbs.~Smoke at 250F for 1 hr.
+Smoked turkey breast with gravy|Dinner|2|0|3|Turkey,Potatoes|Smoker, stovetop|5 lb=Turkey breast:1;1/2 cup=Butter:2;1/4 cup=Flour:5;4 cups=Chicken stock:5;3 lb=Potatoes:0;1.5 lb=Green beans:0|Salt overnight in the fridge.~Butter the skin; smoke at 275F to 165F.~Whisk butter, flour, stock and drippings into gravy.~Mash potatoes, blister beans.
+Maple bourbon pork belly burnt ends|Dinner|2|1|4|Pork,Salad|Smoker|4 lb=Pork belly:1;3 tbsp=BBQ rub:5;1/2 cup=Maple syrup:5;1/2 cup=BBQ sauce base of tomato paste and vinegar:5;1=Cabbage:0;2 tbsp=Cider vinegar:5|Cube and rub the belly.~Smoke at 250F for 3 hr.~Pan with maple and sauce; cover 1 hr to about 200F.~Serve with vinegar slaw.
+Chicken pot pie with puff crust|Dinner|3|1|2|Chicken,Bread,Potatoes|Cast iron, oven|2 lb=Chicken thighs:1;1.5 cups=Flour:5;1/2 cup=Butter:2;3 cups=Chicken stock:5;1 cup=Milk:2;3=Carrots:0;1 cup=Peas:4;2=Potatoes:0|Make rough puff with 1 cup flour and 6 tbsp butter; chill.~Sear chicken and vegetables.~Add remaining butter and flour, then stock and milk.~Top with crust; bake at 400F to 165F inside.
+Short rib ragu with pappardelle|Dinner|3|1|4|Beef,Pasta,Tomatoes|Pressure cooker|4 lb=Beef short ribs:1;28 oz=Whole peeled tomatoes:5;6 oz=Tomato paste:5;1=Onions:0;3=Carrots:0;3 cups=Flour:5;4=Eggs:2;1 cup=Parmesan:2|Brown ribs.~Pressure cook with vegetables and tomatoes 45 min.~Knead flour and eggs; rest; roll and cut wide.~Shred beef into sauce; boil pasta 3 min.
+Shrimp and grits|Dinner|2|1|0|Shrimp,Corn,Cheese,Pork|Stovetop|2 lb=Shrimp:1;1 cup=Stone ground grits:5;4 cups=Milk:2;1 cup=Shredded cheddar:2;6 slices=Bacon:1;1 bunch=Green onions:0;2=Lemons:0|Simmer grits in milk and water 40 min; add cheese.~Crisp bacon.~Saute shrimp until opaque.~Finish with lemon and onions.
+Shrimp pad thai|Dinner|3|1|0|Shrimp,Pasta,Eggs|Stovetop|1.5 lb=Shrimp:1;14 oz=Rice noodles:5;1/4 cup=Tamarind paste:5;3 tbsp=Fish sauce:5;3 tbsp=Brown sugar:5;3=Eggs:2;2 cups=Bean sprouts:0;1/2 cup=Peanuts:5;2=Limes:0|Soak noodles.~Mix tamarind, fish sauce, sugar.~Stir-fry shrimp, push aside, scramble eggs.~Add noodles, sauce, sprouts. Top with peanuts and lime.
+Homemade soft pretzels|Snacks|2|1|2|Bread|Stand mixer, oven|4 cups=Flour:5;1 packet=Instant yeast:5;1 tbsp=Brown sugar:5;3 tbsp=Butter:2;1/3 cup=Baking soda:5|Knead flour, yeast, sugar, salt, 1.5 cups warm water. Rise 1 hr.~Roll and twist.~Dip in simmering soda water 20 seconds.~Bake at 450F for 12-14 min. Butter.
+Guacamole and air fryer chips|Snacks|1|0|0|Tortillas,Spicy|Air fryer|5=Avocados:0;3=Limes:0;1=Onions:0;1=Jalapenos:0;1 bunch=Cilantro:0;12=Corn tortillas:3|Mash avocado with lime, onion, jalapeno, cilantro, salt.~Cut and oil tortillas.~Air fry at 370F for 6-8 min.
+Smoked queso|Snacks|1|1|1|Cheese,Spicy|Smoker, cast iron|1 lb=Shredded Monterey Jack:2;8 oz=Cream cheese:2;1 lb=Breakfast sausage:1;2=Tomatoes:0;2=Jalapenos:0;1 cup=Milk:2|Brown sausage to 160F.~Combine all in cast iron.~Smoke at 250F for 1 hr, stirring twice.
+Focaccia with herb oil|Snacks|2|1|4|Bread|Stand mixer, oven|4 cups=Flour:5;1 packet=Instant yeast:5;1/3 cup=Olive oil:5;1 bunch=Rosemary:0|Mix flour, yeast, 2 tsp salt, 2 cups water.~Rise 2 hr.~Press into an oiled pan; rise 45 min.~Dimple, add rosemary; bake at 450F for 22 min.
+Spring rolls with peanut sauce|Snacks|2|1|0|Peanut butter,Salad,Rice|None|1 pack=Rice paper:5;3=Carrots:0;2=Cucumbers:0;1 head=Butter lettuce:0;1 bunch=Mint:0;1/2 cup=Peanut butter:5;2 tbsp=Soy sauce:5;2=Limes:0|Cut vegetables thin.~Soften rice paper one sheet at a time.~Fill and roll tight.~Whisk peanut butter, soy, lime, water.`;
+const MEALS=RAW.split("\n").map(l=>{const[n,t,d,nw,hrs,g,gear,ing,steps]=l.split("|");return{id:n,name:n,type:t,d:+d,nw:+nw,hrs:+hrs,tags:g.split(","),gear,steps:steps.split("~"),ing:ing.split(";").map(x=>{const[q,rest]=x.split("=");const[a,c]=rest.split(":");return[a,+c,q]})}});
+const TYPES=["Breakfast","Lunch","Dinner","Snacks"],DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const LEVELS=["Beginner","Comfortable","Advanced","Culinary trained"],DIFF=["","Easy","Medium","Advanced"];
+const FOODS=["Chicken","Beef","Pork","Turkey","Fish","Shrimp","Crab","Eggs","Cheese","Yogurt","Pasta","Rice","Potatoes","Bread","Tortillas","Beans","Tomatoes","Onions","Peppers","Mushrooms","Broccoli","Salad","Corn","Fruit","Peanut butter","Spicy","Soup"];
+
+const $=document.getElementById("app");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const ls={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+const synced=!!(SUPABASE_URL&&SUPABASE_KEY);
+let fam=location.hash.slice(1)||ls.get("fam");
+if(!fam||fam.length<16)fam=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,"0")).join("");
+ls.set("fam",fam);try{history.replaceState(null,"","#"+fam)}catch{}
+let more=0,open=null,db={},me=+(ls.get("me")??-1),tab="me",draft=null,order=null,err="";
+const d0=new Date();d0.setDate(d0.getDate()-d0.getDay());
+const WEEK=[d0.getFullYear(),d0.getMonth()+1,d0.getDate()].join("-");
+
+async function rpc(fn,body){const r=await fetch(SUPABASE_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok)throw Error(r.status);const t=await r.text();return t?JSON.parse(t):null}
+async function load(){if(!synced){db=JSON.parse(ls.get("meal:"+fam)||"{}");return}db=Object.fromEntries((await rpc("meal_get",{p_family:fam})).map(r=>[r.k,r.v]))}
+async function save(k,v){db[k]=v;if(!synced){ls.set("meal:"+fam,JSON.stringify(db));return true}try{await rpc("meal_set",{p_family:fam,p_key:k,p_value:v});err="";return true}catch{err="Not saved. Check your connection and try again.";return false}}
+
+const setup=()=>db.setup, prof=i=>db["p"+i], vote=i=>db["v:"+WEEK+":"+i];
+const allProf=()=>[0,1,2,3].every(prof), allVote=()=>[0,1,2,3].every(vote);
+const favs=()=>[0,1,2,3].flatMap(i=>(prof(i)?.favs||[]).map((f,j)=>({id:`f${i}-${j}`,name:f.name,type:f.type,tags:[],fav:true,who:i,shell:f.shell,d:0,nw:0,hrs:0,gear:"Our way",steps:["Family recipe. Add notes when you rate it."],ing:f.ing.length?f.ing.map(x=>[x,7,""]):[["Ingredients for "+f.name,7,""]]})));
+const isShell=m=>m.shell||SHELL.test(m.name+" "+m.ing.map(x=>x[0]).join(" "));
+const rkey=n=>"r:"+n.toLowerCase()+":";
+const ratings=m=>[0,1,2,3].map(i=>{const r=db[rkey(m.name)+i];return r&&{...r,who:i}}).filter(Boolean);
+const avg=m=>{const r=ratings(m);return r.length?r.reduce((a,x)=>a+x.stars,0)/r.length:0};
+const isNew=m=>m.nw&&!ratings(m).length;
+const level=i=>(i===me&&draft?draft:prof(i))?.level??1;
+function score(m,who){let s=0;for(const i of who){const p=prof(i);if(!p)continue;const bad=isShell(m)&&i===setup().allergic;for(const t of m.tags){if(p.foods[t]===1)s+=2;if(p.foods[t]===-1&&!bad)s-=3}}
+  const a=avg(m);if(a>3)s+=(a-3)*4;
+  if(who.length===1&&m.d){const l=level(who[0]);s+=m.d<=l+1?1:-2;if(l>=2&&m.d>=2)s+=1}
+  return s}
+const seed=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h};
+const suggest=(type,who,n)=>MEALS.filter(m=>m.type===type).sort((a,b)=>score(b,who)-score(a,who)||seed(WEEK+a.id)-seed(WEEK+b.id)).slice(0,n);
+const spin=(a,n)=>a.length?[...a.slice(n%a.length),...a.slice(0,n%a.length)]:a;
+function candidates(type){const f=favs().filter(m=>m.type===type),seen=new Set(f.map(m=>m.name.toLowerCase())),r=db["f:"+WEEK]||0;
+  const all=suggest(type,[0,1,2,3],99).filter(m=>!seen.has(m.name.toLowerCase()));
+  const picked=new Set([0,1,2,3].flatMap(i=>vote(i)?.[type]||[]).concat(order?.[type]||[]));
+  const take=(a,k)=>spin(a,r*k).slice(0,k);
+  const fresh=type!=="Dinner"?take(all,6):[...take(all.filter(m=>!m.nw),8),...take(all.filter(m=>m.nw),6)];
+  return[...f,...fresh,...all.filter(m=>picked.has(m.id)&&!fresh.includes(m))]}
+const norm=x=>x.trim().toLowerCase().replace(/ies$/,"y").replace(/oes$/,"o").replace(/([^s])s$/,"$1");
+const onHand=n=>!!(db["o:"+norm(n)]||db["o:"+norm(n.replace(/^(Protein shakes) \(.*/,"$1"))]);
+const listed=p=>Object.keys(db).filter(k=>k.startsWith(p)&&db[k]).map(k=>[k.slice(p.length),db[k]]).sort((a,b)=>a[0].localeCompare(b[0]));
+const shakers=()=>[0,1,2,3].filter(i=>prof(i)?.shake);
+const typesFor=i=>TYPES.filter(t=>t!=="Breakfast"||!((i===me&&draft)?draft:prof(i))?.shake);
+function plan(type){
+  const c=candidates(type),by=Object.fromEntries(c.map(m=>[m.id,m])),pts={};
+  const voters=[0,1,2,3].filter(i=>type!=="Breakfast"||!prof(i)?.shake);
+  if(!voters.length)return DAYS.map(()=>null);
+  for(const i of voters)(vote(i)?.[type]||[]).forEach((id,r)=>{if(by[id])pts[id]=(pts[id]||0)+5-r});
+  const ranked=[...c].sort((a,b)=>(pts[b.id]||0)-(pts[a.id]||0)||avg(b)-avg(a));
+  const max=type==="Dinner"?7:type==="Snacks"?4:type==="Lunch"?2:5,out=[];
+  const newCount=()=>out.filter(isNew).length;
+  const add=(m,force)=>{if(m&&out.length<max&&!out.some(x=>x.name.toLowerCase()===m.name.toLowerCase())&&(force||!isNew(m)||(type==="Dinner"&&newCount()<2)))out.push(m)};
+  voters.map(i=>by[vote(i)?.[type]?.[0]]).filter(Boolean).sort((a,b)=>(pts[b.id]||0)-(pts[a.id]||0)).forEach(m=>add(m));
+  if(type==="Dinner")for(const m of ranked)if(isNew(m))add(m);
+  for(const m of ranked)add(m);
+  for(const m of ranked)add(m,true);
+  if(type==="Lunch")return DAYS.map((_,d)=>d===0?out[0]:d===6?out[1%out.length]:null);
+  const week=DAYS.map((_,d)=>out[d%out.length]);
+  if(type==="Dinner")week.forEach((m,d)=>{if(db["q:"+WEEK+":"+d]){const q=ranked.find(x=>!x.nw&&!x.hrs&&!week.includes(x));if(q)week[d]=q}});
+  return week;
+}
+function shopping(){
+  const items={},al=setup().names[setup().allergic];
+  const put=(n,s,q)=>{const k=n.trim().toLowerCase();const it=(items[k]??={name:n.trim(),sec:s,uses:0,q:[]});it.uses++;if(q)it.q.push(q)};
+  for(const t of TYPES)for(const m of plan(t).filter(Boolean)){for(const[n,s,q]of m.ing)put(n,s,q);if(isShell(m))put(`Chicken breast (safe swap for ${al})`,1)}
+  for(const i of shakers())for(let d=0;d<7;d++)put(`Protein shakes (${setup().names[i]})`,7);
+  return Object.entries(items);
+}
+
+const warning=m=>isShell(m)?`<div class="warn">⚠️ Shellfish. <b>${esc(setup().names[setup().allergic])}</b> gets chicken instead. Cook theirs first, with separate pan and utensils.</div>`:"";
+
+const link=m=>`<a href="#" data-a="open" data-i="${esc(m.name)}">${esc(m.name)}</a>`;
+function info(m){const a=avg(m),low=ratings(m).filter(r=>r.stars<=3&&r.note);
+  return `<span class="mut">${m.d?" · "+DIFF[m.d]:""}${m.hrs?" · about "+m.hrs+" hr":""}${isNew(m)?" · NEW":""}${a?" · ★ "+a.toFixed(1):""}${low.length?`<br>Fix next time: ${low.map(r=>esc(r.note)).join("; ")}`:""}</span>`}
+function viewRecipe(){
+  const m=[...MEALS,...favs()].find(x=>x.name===open);if(!m){open=null;return ""}
+  const mine=db[rkey(m.name)+me],n=setup().names;
+  return `<button data-a="back">← Back</button><h2>${esc(m.name)}</h2>${info(m)}<div class="mut">${esc(m.gear)}</div>${warning(m)}
+  <div class="card"><b>Ingredients (4 people)</b>${m.ing.map(([a,,q])=>`<div>${esc(q)} ${esc(a)}</div>`).join("")}<div class="mut">Plus salt, pepper and oil as needed.</div></div>
+  <div class="card"><b>Steps</b><ol>${m.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol></div>
+  <div class="card"><b>Rate it after you eat</b><select id="st">${[5,4,3,2,1].map(x=>`<option value="${x}" ${mine?.stars===x?"selected":""}>${"★".repeat(x)}</option>`).join("")}</select><input id="nt" maxlength="200" placeholder="Note: what to change?" value="${esc(mine?.note||"")}"><button class="go" data-a="rate" data-i="${esc(m.name)}">Save my rating</button>
+  ${ratings(m).map(r=>`<div>${esc(n[r.who])}: ${"★".repeat(r.stars)} <span class="mut">${esc(r.note||"")}</span></div>`).join("")}</div>`;
+}
+const THEMES={"Basic":["Auto","Light","Dark"],"For the 16-year-old":["Blush","Lavender","Mint"],"For the 18-year-old":["Neon","Stadium","Carbon"],"For her, 46":["Sage","Coastal","Wine"],"For Ron":["Bills","Marine","Woodshop"]};
+const theme=()=>(me>=0&&db["th:"+me])||"Auto";
+function resultsText(){const n=setup().names,p=Object.fromEntries(TYPES.map(t=>[t,plan(t)]));
+  return "Meal plan, week of "+WEEK+"\n"+DAYS.map((d,i)=>"\n"+d+"\n"+TYPES.filter(t=>p[t][i]).map(t=>{const c=db["s:"+WEEK+":"+i+":"+t];return "  "+t+": "+p[t][i].name+(c?" ("+n[c-1]+" cooking)":"")}).join("\n")).join("\n")}
+function allFavs(){const n=setup().names;return `<div class="card"><b>Everyone's favorite meals</b>${n.map((x,i)=>`<div><b>${esc(x)}</b>${(prof(i)?.favs||[]).map(f=>`<div>${esc(f.name)} <span class="mut">${esc(f.type)}${f.ing.length?" · "+esc(f.ing.join(", ")):""}${f.shell?" · shellfish":""}</span></div>`).join("")||'<div class="mut">None yet</div>'}</div>`).join("")}</div>`}
+function render(){
+  document.documentElement.dataset.th=theme();
+  if(!setup())return renderSetup();
+  const n=setup().names;
+  if(!(me>=0&&me<4)){$.innerHTML=`<h1>Who are you?</h1>${n.map((x,i)=>`<button class="go" data-a="who" data-i="${i}">${esc(x)}</button>`).join("")}`;return}
+  const tabs=[["me","My food"],["vote","Vote"],["plan","Week"],["list","List"],["pantry","On hand"]];
+  let h=`<h1>Family Meal Planner</h1><div class="mut">You are <b>${esc(n[me])}</b> · <a href="#" data-a="switch">switch</a> · week of ${WEEK}</div>
+  <nav>${tabs.map(([k,l])=>`<button data-a="tab" data-i="${k}" class="${tab===k?"on":""}">${l}</button>`).join("")}</nav>${err?`<div class="warn">${err}</div>`:""}`;
+  const waiting=(done,what)=>`<div class="card"><b>Waiting on ${what}</b>${n.map((x,i)=>`<div class="row"><span>${esc(x)}</span><span>${done(i)?"✅ done":"⏳ not yet"}</span></div>`).join("")}</div>`;
+  if(!synced)h+=`<div class="warn">Test mode: saves on this device only. Phones don't sync yet. <a href="#" data-a="reset">Clear and start over</a></div>`;
+  if(open){$.innerHTML=h+viewRecipe();return}
+  if(tab==="me")h+=viewMe()+allFavs();
+  if(tab==="vote")h+=allProf()?viewVote():waiting(prof,"everyone's food answers");
+  if(tab==="pantry")h+=viewPantry();
+  if(tab==="plan"||tab==="list"){
+    if(!allProf())h+=waiting(prof,"everyone's food answers");
+    else if(!allVote())h+=waiting(vote,"everyone's votes");
+    else h+=tab==="plan"?viewPlan():viewList();
+    if(tab==="list")h+=viewExtras();
+  }
+  if(synced&&allProf()&&allVote()){const x=resultsText();if(db["res:"+WEEK]!==x)save("res:"+WEEK,x)}
+  if(synced&&tab==="me")h+=`<div class="card"><button class="go" data-a="link">Copy family link</button><div class="mut">Send this to the other three so you all share one plan.</div><input id="lk" readonly hidden></div>`;
+  $.innerHTML=h;
+}
+function renderSetup(){
+  $.innerHTML=`<h1>Set up your family</h1>${synced?'<div class="warn">Already set up by someone else? Open the family link they sent you instead.</div>':""}<div class="card">${[0,1,2,3].map(i=>`<input id="n${i}" placeholder="Person ${i+1} name" maxlength="30">`).join("")}
+  <label>Who has the shellfish allergy?</label><select id="al"><option value="">Choose…</option>${[0,1,2,3].map(i=>`<option value="${i}">Person ${i+1}</option>`).join("")}</select>
+  <button class="go" data-a="setup">Start</button>${synced?"":'<button class="go" data-a="demo">Show me a sample week</button>'}<div id="e" class="warn" hidden>Enter all 4 names and choose who has the allergy.</div></div>`;
+}
+function viewMe(){
+  if(!draft)draft=structuredClone(prof(me)||{foods:{},favs:[]});
+  const al=setup().allergic===me;
+  return `<div class="card"><label>My theme</label>${Object.entries(THEMES).map(([g,l])=>`<div class="mut">${g}</div><div class="chips">${l.map(x=>`<button data-a="theme" data-i="${x}" class="chip ${theme()===x?"like":""}">${x}</button>`).join("")}</div>`).join("")}</div>
+  <div class="card"><label>My cooking level</label><select id="lv" data-a="lv">${LEVELS.map((x,i)=>`<option value="${i}" ${(draft.level??1)===i?"selected":""}>${x}</option>`).join("")}</select><label>Nights a week I want to cook</label><select id="nn" data-a="nn">${[0,1,2,3,4,5,6,7].map(x=>`<option ${(draft.nights??2)===x?"selected":""}>${x}</option>`).join("")}</select></div>
+  <div class="card"><label><input type="checkbox" data-a="shake" ${draft.shake?"checked":""}>I have a protein shake for breakfast every day</label></div>
+  <h2>1. Likes and dislikes</h2><div class="mut">Tap once = like, twice = dislike, three times = no opinion.</div>
+  <div class="chips">${FOODS.filter(f=>!(al&&SHELL.test(f))).map(f=>`<button data-a="food" data-i="${f}" class="chip ${draft.foods[f]===1?"like":draft.foods[f]===-1?"dis":""}">${f}</button>`).join("")}</div>
+  <h2>2. My favorite meals</h2>${draft.favs.map((f,i)=>`<div class="row"><span>${esc(f.name)} <span class="mut">${f.type} · weekly</span></span><button data-a="rm" data-i="${i}">Remove</button></div>`).join("")}
+  <div class="card"><input id="fn" placeholder="Meal name" maxlength="60"><select id="ft">${TYPES.map(t=>`<option ${t==="Dinner"?"selected":""}>${t}</option>`).join("")}</select>
+  <input id="fi" placeholder="Ingredients, separated by commas" maxlength="300"><label>How often?</label><select><option>Weekly</option></select>
+  <label><input type="checkbox" id="fs">Contains shellfish</label><button class="go" data-a="addfav">Add favorite</button></div>
+  <button class="go" data-a="saveme">Save my answers</button>
+  ${prof(me)?`<h2>Suggested for you</h2><button class="go" data-a="more">↻ Show different meals</button>${typesFor(me).map(t=>`<div class="card"><b>${t}</b>${spin(suggest(t,[me],99).filter(m=>!(al&&isShell(m))),more*3).slice(0,3).map(m=>`<div>${link(m)}${info(m)}</div>`).join("")}</div>`).join("")}`:""}`;
+}
+function viewVote(){
+  if(!order)order=structuredClone(vote(me)||{Breakfast:[],Lunch:[],Dinner:[],Snacks:[]});
+  const al=setup().allergic===me;
+  return `<button class="go" data-a="refresh">↻ Show different meals</button><div class="mut">Changes the choices for the whole family. Meals already picked stay.</div><div class="mut">Tap your top 3 in each group, in order. Your #1 is guaranteed a spot, except lunch (weekends, 2 slots) and when more than 2 new dinners are picked.</div>${typesFor(me).map(t=>`<h2>${t}</h2>${candidates(t).map(m=>{const r=order[t].indexOf(m.id);return `<div class="card"><div class="row"><span>${link(m)}${info(m)}<br><span class="mut">${m.fav?esc(setup().names[m.who])+"'s favorite":"Scratch recipe"}${m.d>level(me)+1?" · stretch for you, cook with help":""}${al&&isShell(m)?" · you get chicken instead":""}</span></span><button data-a="rank" data-t="${t}" data-i="${m.id}" class="${r>=0?"chip like":""}">${r>=0?"#"+(r+1):"Pick"}</button></div></div>`}).join("")}`).join("")}
+  <button class="go" data-a="savevote" ${typesFor(me).every(t=>order[t].length)?"":"disabled"}>Submit my votes</button>${vote(me)?'<div class="mut">✅ Your votes are in.</div>':'<div class="mut">Pick at least 1 in every group.</div>'}`;
+}
+function viewPlan(){
+  const p=Object.fromEntries(TYPES.map(t=>[t,plan(t)])),n=setup().names;
+  const cnt=i=>DAYS.filter((_,d)=>TYPES.some(t=>db["s:"+WEEK+":"+d+":"+t]===i+1)).length;
+  return `<button class="go" data-a="copy">Copy this week's results</button><textarea id="res" rows="8" style="width:100%" hidden readonly></textarea><div class="card"><b>Cook nights signed up</b>${n.map((x,i)=>`<div class="row"><span>${esc(x)} <span class="mut">${LEVELS[level(i)]}</span></span><span>${cnt(i)} of ${prof(i)?.nights??2}</span></div>`).join("")}</div>`+
+  DAYS.map((day,d)=>`<div class="card"><b>${day}</b>${TYPES.map(t=>{const m=p[t][d],sk=t==="Breakfast"?shakers().map(x=>esc(n[x])+": protein shake").join(", "):"";
+    if(!m)return sk?`<div><span class="mut">${t}: ${sk}</span></div>`:"";
+    const c=db["s:"+WEEK+":"+d+":"+t];
+    return `<div class="row"><span><span class="mut">${t}:</span> ${link(m)}${info(m)}${sk?`<br><span class="mut">${sk}</span>`:""}${m.hrs>=3&&!c?'<br><span class="mut">Long cook: needs a sign-up</span>':""}</span>${t==="Snacks"?"":c?`<button data-a="sign" data-i="${d}" data-t="${t}" class="chip like" ${c===me+1?"":"disabled"}>${esc(n[c-1])}${c===me+1?" ✕":""}</button>`:`<button data-a="sign" data-i="${d}" data-t="${t}">I'll cook</button>`}</div>${t==="Dinner"&&m.hrs>=3&&!c?`<button data-a="quick" data-i="${d}">No cook? Swap for a quicker dinner</button>`:""}`}).join("")}${TYPES.map(t=>p[t][d]?warning(p[t][d]):"").join("")}</div>`).join("");
+}
+function viewExtras(){
+  return `<h2>Other items (not food)</h2><div class="card"><input id="xn" placeholder="Paper towels, dog food, soap…" maxlength="60"><button class="go" data-a="addx">Add to list</button>${listed("x:").map(([k,v])=>`<div class="row"><label class="${v.done?"done":""}"><input type="checkbox" data-a="chkx" data-i="${esc(k)}" ${v.done?"checked":""}>${esc(v.name)}</label><button data-a="rmx" data-i="${esc(k)}">Remove</button></div>`).join("")}</div>`;
+}
+function viewList(){
+  const L=shopping(),buy=L.filter(([,v])=>!onHand(v.name)),skip=L.filter(([,v])=>onHand(v.name));
+  return `<div class="mut">Amounts are per recipe, for 4 adult-size eaters; repeats are added with +${shakers().length?" (fewer at breakfast)":""}.</div><div class="warn">Shellfish allergy: read labels on packaged food and sauces.</div>
+  ${SEC.map((s,si)=>{const it=buy.filter(([,v])=>v.sec===si);return it.length?`<h2>${s}</h2><div class="card">${it.map(([k,v])=>`<div class="row"><label class="${db["c:"+WEEK+":"+k]?"done":""}"><input type="checkbox" data-a="chk" data-i="${esc(k)}" ${db["c:"+WEEK+":"+k]?"checked":""}>${esc(v.name)} <span class="mut">${v.q.length?esc(v.q.join(" + ")):v.uses+" use"+(v.uses>1?"s":"")}</span></label><span><a href="https://www.walmart.com/search?q=${encodeURIComponent(v.name.replace(/ \(.*/,""))}" target="_blank" rel="noopener noreferrer">Find</a> <button data-a="home" data-i="${esc(v.name)}">Have it</button></span></div>`).join("")}</div>`:""}).join("")}
+  ${skip.length?`<h2>Skipped: on hand</h2><div class="mut">Tap one if you've run out.</div><div class="chips">${skip.map(([,v])=>`<button data-a="unhome" data-i="${esc(v.name)}">${esc(v.name)} ↩</button>`).join("")}</div>`:""}`;
+}
+function viewPantry(){
+  const names=[...new Set([...MEALS.flatMap(m=>m.ing.map(x=>x[0])),"Protein shakes"])].sort();
+  return `<h2>Food we have on hand</h2><div class="mut">These are left off the shopping list until you remove them.</div>
+  <div class="card"><input id="on" list="ings" placeholder="Rice, eggs, ketchup…" maxlength="60"><datalist id="ings">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><button class="go" data-a="addo">Add</button></div>
+  ${listed("o:").map(([,v])=>`<div class="row"><span>${esc(v)}</span><button data-a="unhome" data-i="${esc(v)}">Ran out</button></div>`).join("")}`;
+}
+
+$.addEventListener("change",e=>{const id=e.target.id;if(draft&&id==="lv")draft.level=+e.target.value;if(draft&&id==="nn")draft.nights=+e.target.value});
+$.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-a]");if(!b)return;const{a,i,t}=b.dataset,v=id=>document.getElementById(id).value.trim();
+  if(b.tagName==="SELECT")return;
+  if(b.tagName==="A")e.preventDefault();
+  if(a==="setup"){const names=[0,1,2,3].map(x=>v("n"+x));if(names.some(x=>!x)||v("al")===""){document.getElementById("e").hidden=false;return}await save("setup",{names,allergic:+v("al")})}
+  if(a==="reset"){db={};ls.set("meal:"+fam,"{}");me=-1;ls.set("me",-1);draft=order=null;tab="me"}
+  if(a==="demo"){db={setup:{names:["Sample 1","Sample 2","Sample 3","Sample 4"],allergic:1}};const likes=[["Pork","Potatoes"],["Chicken","Cheese"],["Beef","Tortillas"],["Pasta","Fruit"]];likes.forEach((l,x)=>db["p"+x]={foods:Object.fromEntries(l.map(f=>[f,1])),shake:x===3,level:[3,2,2,0][x],nights:[3,2,2,1][x],favs:x===2?[{name:"Shrimp tacos",type:"Dinner",ing:["Shrimp","Tortillas","Cabbage"],shell:true}]:[]});for(let x=0;x<4;x++)db["v:"+WEEK+":"+x]=Object.fromEntries(TYPES.map(t=>{if(t==="Breakfast"&&x===3)return[t,[]];const c=candidates(t);return[t,[0,1,2].map(r=>c[(x+r)%c.length].id)]}));me=0;tab="plan";await save("setup",db.setup)}
+  if(a==="open"){open=i;scrollTo(0,0)}
+  if(a==="back")open=null;
+  if(a==="more")more++;
+  if(a==="theme")await save("th:"+me,i);
+  if(a==="link"){try{await navigator.clipboard.writeText(location.href);b.textContent="Link copied"}catch{const r=document.getElementById("lk");r.hidden=false;r.value=location.href;r.select()}return}
+  if(a==="copy"){const x=resultsText();try{await navigator.clipboard.writeText(x);b.textContent="Copied. Paste it into a text."}catch{const r=document.getElementById("res");r.hidden=false;r.value=x;r.select();b.textContent="Press and hold the text to copy"}return}
+  if(a==="refresh"){try{await load()}catch{}await save("f:"+WEEK,(db["f:"+WEEK]||0)+1)}
+  if(a==="rate")await save(rkey(i)+me,{stars:+v("st"),note:v("nt")});
+  if(a==="sign"){const k="s:"+WEEK+":"+i+":"+t;await save(k,db[k]===me+1?false:me+1)}
+  if(a==="quick")await save("q:"+WEEK+":"+i,true);
+  if(a==="who"){open=null;me=+i;ls.set("me",me);draft=order=null}
+  if(a==="switch"){me=-1;draft=order=null}
+  if(a==="tab"){open=null;tab=i;try{await load()}catch{err="Couldn't refresh."}order=null}
+  if(a==="food"){const c=draft.foods[i]||0;draft.foods[i]=c===0?1:c===1?-1:0}
+  if(a==="shake")draft.shake=b.checked;
+  if(a==="rm")draft.favs.splice(+i,1);
+  if(a==="addfav"){const name=v("fn");if(!name)return;draft.favs.push({name,type:v("ft"),ing:v("fi").split(",").map(x=>x.trim()).filter(Boolean),shell:document.getElementById("fs").checked})}
+  if(a==="saveme"){if(await save("p"+me,draft))tab="vote";scrollTo(0,0)}
+  if(a==="rank"){const o=order[t],x=o.indexOf(i);x>=0?o.splice(x,1):o.length<3&&o.push(i)}
+  if(a==="savevote"){if(await save("v:"+WEEK+":"+me,order)){tab="plan";scrollTo(0,0)}}
+  if(a==="chk")await save("c:"+WEEK+":"+i,b.checked);
+  if(a==="home")await save("o:"+norm(i),i);
+  if(a==="unhome"){await save("o:"+norm(i),false);const base=i.replace(/ \(.*/,"");if(base!==i)await save("o:"+norm(base),false)}
+  if(a==="addo"&&v("on"))await save("o:"+norm(v("on")),v("on"));
+  if(a==="addx"&&v("xn"))await save("x:"+v("xn").toLowerCase(),{name:v("xn"),done:false});
+  if(a==="chkx")await save("x:"+i,{...db["x:"+i],done:b.checked});
+  if(a==="rmx")await save("x:"+i,false);
+  render();
+});
+load().then(render).catch(()=>{$.textContent="Can't reach the family data. Check your connection and reload."});
+</script></body></html>
